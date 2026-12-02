@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ЭлектроЛавка · RAG-ассистент</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--text:#1d2330;--muted:#5b6578;--line:#dde1e8;--accent:#2457c5;--accent-t:#fff;--ok:#1b7a43;--okbg:#e3f4ea;--warn:#9a5b00;--warnbg:#fff1d6;--bad:#b3261e;--badbg:#fde8e6;--bar:#7aa2f0;--mark:#d4380d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--panel:#1b2029;--text:#e6e9ef;--muted:#9aa4b6;--line:#303746;--accent:#6b97f0;--accent-t:#0d1220;--ok:#6fd39a;--okbg:#17321f;--warn:#f0b955;--warnbg:#3a2c10;--bad:#ff8f86;--badbg:#401d1a;--bar:#4a72c4;--mark:#ff7a52}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel);font-weight:600;font-size:17px}
+main{display:grid;grid-template-columns:45fr 55fr;gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+@media (max-width:899px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+h2{font-size:15px;margin:0 0 10px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%}
+#msgs{height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.msg{max-width:92%;padding:8px 12px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:var(--accent);color:var(--accent-t)}
+.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.bot.refused{border-color:var(--warn);background:var(--warnbg)}
+.bot.err{border-color:var(--bad);background:var(--badbg)}
+.badge{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 8px;margin:0 6px 4px 0;background:var(--line)}
+.badge.warn{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}
+.badge.ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}
+.badge.bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.src{display:block;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);color:var(--ok);font-size:13px}
+form{display:flex;gap:8px;margin-top:10px}
+.chips{margin:10px 0 0}.chips h3{font-size:12px;color:var(--muted);margin:8px 0 4px;font-weight:600}
+.chip{font-size:12.5px;padding:3px 9px;margin:0 4px 4px 0;border-radius:14px;text-align:left}
+.chip.crash{border-color:var(--warn);color:var(--warn);background:var(--warnbg)}
+.chip.trap{border-style:dashed}
+.settings{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:12px}
+.settings label{font-size:12.5px;color:var(--muted);display:block}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.sum{display:flex;flex-wrap:wrap;gap:8px 16px;font-family:var(--mono);font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.chunk{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.chunk.dim{opacity:.55}
+.chunk .head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px}
+.mono{font-family:var(--mono);font-size:12.5px}
+.bar{position:relative;height:10px;background:var(--line);border-radius:5px;margin:6px 0;overflow:visible}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--bar);border-radius:5px}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--mark)}
+.txt{font-size:13px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;overflow-wrap:anywhere}
+.txt.open{display:block}
+details{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+summary{cursor:pointer;font-weight:600;font-size:13.5px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:12px;margin:8px 0 2px}
+.legend{font-size:12.5px;color:var(--muted);margin:0 0 12px;padding-left:18px}
+.legend li{margin-bottom:2px}
+.empty{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header>ЭлектроЛавка · RAG-ассистент</header>
+<main>
+<section aria-label="Чат">
+  <h2>Чат</h2>
+  <div id="msgs" role="log" aria-live="polite"></div>
+  <form id="f">
+    <label for="q" style="position:absolute;left:-9999px">Вопрос</label>
+    <input type="text" id="q" maxlength="500" placeholder="Задайте вопрос о магазине…" autocomplete="off" required>
+    <button class="primary" id="send" type="submit">Отправить</button>
+  </form>
+  <div class="chips" id="chips"></div>
+</section>
+<section aria-label="Отладка">
+  <h2>Как это работает (последний ответ)</h2>
+  <ul class="legend">
+    <li><b>Similarity</b> — насколько фрагмент похож на вопрос по смыслу (0–1, больше — лучше).</li>
+    <li><b>vector_rank</b> — место фрагмента в списке по смысловой близости; <b>fts_rank</b> — место по совпадению слов (— если слов нет).</li>
+    <li><b>RRF score</b> — общий балл: сливает оба списка, чем выше, тем выше фрагмент.</li>
+    <li><b>Порог</b> — если лучший фрагмент ниже порога, модель не вызывается и бот отказывает.</li>
+  </ul>
+  <div class="settings">
+    <div><label id="ml">Режим поиска</label>
+      <div class="seg" role="group" aria-labelledby="ml">
+        <button type="button" id="m-hybrid" aria-pressed="false">Гибрид</button>
+        <button type="button" id="m-vector" aria-pressed="true">Только вектор</button>
+      </div></div>
+    <div style="width:80px"><label for="topk">top_k</label><input type="number" id="topk" min="1" max="10" value="5"></div>
+    <div style="min-width:200px"><label for="thr">Порог: <b id="thrv" class="mono">0.35</b></label>
+      <input type="range" id="thr" min="0.30" max="0.90" step="0.01" value="0.35" style="width:100%"></div>
+    <button type="button" id="redo" disabled>Повторить с этими настройками</button>
+  </div>
+  <div id="dbg"><p class="empty">Задайте вопрос — здесь появится, что нашёл поиск и что получила модель.</p></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let mode="vector",last=null,busy=false;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function setMode(m){mode=m;$("m-hybrid").setAttribute("aria-pressed",m==="hybrid");$("m-vector").setAttribute("aria-pressed",m==="vector")}
+$("m-hybrid").onclick=()=>setMode("hybrid");$("m-vector").onclick=()=>setMode("vector");
+$("thr").oninput=()=>$("thrv").textContent=(+$("thr").value).toFixed(2);
+
+fetch("/api/examples").then(r=>r.json()).then(list=>{
+  const names={normal:"Обычные",trap:"Ловушки",crash:"Краш-тесты"};
+  for(const t of ["normal","trap","crash"]){
+    const items=list.filter(x=>x.type===t);if(!items.length)continue;
+    const box=el("div");box.appendChild(el("h3",null,names[t]));
+    items.forEach(x=>{const b=el("button","chip "+t,x.question);b.type="button";b.onclick=()=>{$("q").value=x.question;ask(x.question)};box.appendChild(b)});
+    $("chips").appendChild(box);
+  }
+}).catch(()=>{});
+
+function addMsg(cls,text){const m=el("div","msg "+cls);if(text!=null)m.textContent=text;$("msgs").appendChild(m);$("msgs").scrollTop=1e9;return m}
+
+async function ask(question){
+  if(busy||!question.trim())return;
+  busy=true;$("send").disabled=true;$("redo").disabled=true;
+  addMsg("user",question);
+  const wait=addMsg("bot","Думаю…");
+  try{
+    const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:question.trim(),mode,top_k:+$("topk").value||5,threshold:+$("thr").value})});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok){const d=data.detail;throw new Error(typeof d==="string"?d:"Ошибка запроса ("+r.status+")")}
+    wait.remove();renderBot(data);renderDebug(data);last=data;$("q").value="";
+  }catch(e){wait.className="msg bot err";wait.textContent="";wait.appendChild(el("span","badge bad","Ошибка"));wait.appendChild(el("span",null,e.message))}
+  busy=false;$("send").disabled=false;$("redo").disabled=!last;
+}
+$("f").onsubmit=e=>{e.preventDefault();ask($("q").value)};
+$("redo").onclick=()=>{if(last)ask(last.question)};
+
+function renderBot(d){
+  const m=addMsg("bot"+(d.refused?" refused":""));
+  if(d.refused){m.appendChild(el("span","badge warn",d.refusal_reason==="low_similarity"?"Отказ: низкая близость — LLM не вызывался":"Отказ: LLM не нашёл ответа в контексте"));m.appendChild(document.createElement("br"))}
+  const [body,src]=splitSrc(d.answer);
+  m.appendChild(document.createTextNode(body));
+  if(src)m.appendChild(el("span","src",src));
+}
+function splitSrc(t){const i=t.indexOf("\n\n📌");return i<0?[t,null]:[t.slice(0,i),t.slice(i+2)]}
+
+function renderDebug(d){
+  const root=$("dbg");root.textContent="";
+  const ok=d.max_sim>=d.threshold;
+  const s=el("div","sum");
+  const a=el("span",null,"max similarity "+d.max_sim.toFixed(3)+" "+(ok?"≥":"<")+" порог "+d.threshold.toFixed(2)+" ");
+  a.appendChild(el("span","badge "+(ok?"ok":"bad"),ok?"порог пройден":"порог не пройден"));s.appendChild(a);
+  const t=d.timings_ms;
+  s.appendChild(el("span",null,`embed ${t.embed} мс · search ${t.search} мс · llm ${t.llm} мс` + (d.model ? ` · модель ${d.model}` : "")));
+  s.appendChild(el("span",null,"режим: "+(d.mode==="hybrid"?"гибрид":"только вектор")+", top_k "+d.top_k));
+  if(d.refusal_reason)s.appendChild(el("span","badge warn","причина отказа: "+d.refusal_reason));
+  if(d.citation_missing)s.appendChild(el("span","badge warn","модель не указала источники"));
+  root.appendChild(s);
+  d.chunks.forEach(c=>{
+    const box=el("div","chunk"+(c.above_threshold?"":" dim"));
+    const h=el("div","head");
+    h.appendChild(el("b",null,"#"+c.rank));
+    h.appendChild(el("span","mono",c.doc_id+" · "+c.section+" · v"+c.version));
+    if(c.cited)h.appendChild(el("span","badge ok","цитирован"));
+    if(!c.above_threshold)h.appendChild(el("span","badge","ниже порога"));
+    box.appendChild(h);
+    const bar=el("div","bar");const fill=el("i");fill.style.width=Math.max(0,Math.min(1,c.similarity))*100+"%";
+    const mk=el("b");mk.style.left=Math.min(1,d.threshold)*100+"%";mk.title="порог";
+    bar.append(fill,mk);box.appendChild(bar);
+    const nums=el("div","mono",`similarity ${c.similarity.toFixed(3)} · vector_rank ${c.vector_rank??"—"} · fts_rank ${c.fts_rank??"—"} · RRF ${c.score.toFixed(4)}`);
+    box.appendChild(nums);
+    const tx=el("div","txt",c.content);tx.tabIndex=0;tx.setAttribute("role","button");
+    const tg=()=>tx.classList.toggle("open");tx.onclick=tg;tx.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tg()}};
+    box.appendChild(tx);root.appendChild(box);
+  });
+  if(!d.chunks.length)root.appendChild(el("p","empty","Поиск ничего не вернул."));
+  const det=(title,text)=>{const x=document.createElement("details");x.appendChild(el("summary",null,title));x.appendChild(el("pre",null,text));root.appendChild(x)};
+  if(d.prompt){det("Промпт, отправленный в модель","=== SYSTEM ===\n"+d.prompt.system+"\n=== USER ===\n"+d.prompt.user);det("Сырой ответ модели",d.raw_model_output||"")}
+  else root.appendChild(el("p","empty","Модель не вызывалась — промпта нет."));
+}
+</script>
+</body>
+</html>

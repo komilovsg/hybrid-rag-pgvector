@@ -1,0 +1,20 @@
+[project]
+name = "ai-bot-base"
+version = "0.1.0"
+description = "Small RAG chatbot learning project"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "psycopg[binary]",
+    "pgvector",
+    "openai",
+    "python-dotenv",
+    "pypdf",
+    "python-docx",
+    "langchain-text-splitters",
+    "tiktoken",
+]
+
+[tool.uv]
+package = false
